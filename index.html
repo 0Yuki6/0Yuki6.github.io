@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="QuizForge — Scan books, capture screens, or upload PDFs to generate AI-powered question banks. Export to CSV, XLSX, PDF, and DOC.">
+  <meta name="theme-color" content="#8b5cf6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>QuizForge — AI Question Bank Generator</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/index.css">
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+  <script>
+    // Load PDF.js as a global
+    import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs').then(mod => {
+      window.pdfjsLib = mod;
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+    }).catch(() => console.warn('PDF.js failed to load'));
+  </script>
+
+  <!-- Tesseract.js -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- SheetJS (XLSX) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- docx -->
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===== HEADER ===== -->
+    <header class="app-header">
+      <div class="app-logo">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="url(#logo-grad)"/>
+          <path d="M10 8h8l4 4v12a2 2 0 01-2 2H10a2 2 0 01-2-2V10a2 2 0 012-2z" stroke="#fff" stroke-width="1.5" fill="none"/>
+          <path d="M18 8v4h4" stroke="#fff" stroke-width="1.5" fill="none"/>
+          <path d="M12 16h8M12 19h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="22" cy="22" r="6" fill="#2dd4bf" stroke="#0c0c18" stroke-width="2"/>
+          <path d="M20 22l1.5 1.5L24 20" stroke="#0c0c18" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="logo-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#8b5cf6"/>
+              <stop offset="1" stop-color="#7c3aed"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <h1>QuizForge</h1>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== TOAST CONTAINER ===== -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="app-main">
+
+      <!-- ======= SCAN VIEW ======= -->
+      <section id="view-scan" class="view active">
+        <h2 class="section-title">Scan & Capture</h2>
+        <p class="section-subtitle">Scan books, capture screens, upload images or PDFs to extract text.</p>
+
+        <!-- Scan Options Grid -->
+        <div class="scanner-options">
+          <button class="scan-option" id="btn-camera">
+            <div class="scan-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <h3>Camera</h3>
+            <p>Scan a book or document</p>
+          </button>
+
+          <button class="scan-option" id="btn-image-upload">
+            <div class="scan-icon accent-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <path d="M21 15l-5-5L5 21"/>
+              </svg>
+            </div>
+            <h3>Image</h3>
+            <p>Upload from gallery</p>
+          </button>
+
+          <button class="scan-option" id="btn-pdf-upload">
+            <div class="scan-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+              </svg>
+            </div>
+            <h3>PDF</h3>
+            <p>Upload a PDF file</p>
+          </button>
+
+          <button class="scan-option" id="btn-paste-text">
+            <div class="scan-icon accent-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/>
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+              </svg>
+            </div>
+            <h3>Paste</h3>
+            <p>Paste any text</p>
+          </button>
+        </div>
+
+        <!-- Hidden File Inputs -->
+        <input type="file" id="image-file-input" accept="image/*" capture="environment" hidden>
+        <input type="file" id="pdf-file-input" accept="application/pdf" hidden>
+
+        <!-- Camera Preview -->
+        <div id="camera-container" class="camera-container">
+          <video id="camera-video" autoplay playsinline muted></video>
+          <div class="camera-overlay">
+            <div class="camera-frame"></div>
+          </div>
+          <div class="camera-controls">
+            <button class="close-camera-btn" id="close-camera-btn">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+            <button class="capture-btn" id="capture-btn">
+              <div class="capture-btn-inner"></div>
+            </button>
+            <div style="width:44px"></div>
+          </div>
+        </div>
+
+        <!-- PDF Drop Zone -->
+        <div class="upload-zone" id="pdf-drop-zone">
+          <div class="upload-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h3>Drop files here</h3>
+          <p>or tap to browse • PDF, Images</p>
+        </div>
+
+        <!-- Processing -->
+        <div id="processing-card" class="processing-card glass-card">
+          <div class="processing-spinner"></div>
+          <h3>Processing...</h3>
+          <p id="processing-text">Extracting text...</p>
+          <div class="progress-bar">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Extracted Text Preview -->
+        <div id="text-preview" class="text-preview">
+          <div class="glass-card">
+            <h3 style="font-size:0.9rem;margin-bottom:4px;">Extracted Text</h3>
+            <p style="font-size:0.72rem;color:var(--text-tertiary);margin-bottom:12px;">Review the extracted content below</p>
+            <div id="text-preview-content" class="text-preview-content"></div>
+            <button class="btn btn-primary btn-block" id="btn-generate">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                <path d="M2 17l10 5 10-5"/>
+                <path d="M2 12l10 5 10-5"/>
+              </svg>
+              Generate Questions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======= BANK VIEW ======= -->
+      <section id="view-bank" class="view">
+
+        <!-- Bank List -->
+        <div id="bank-list">
+          <div class="bank-header">
+            <div>
+              <h2 class="section-title">Question Banks</h2>
+              <p class="section-subtitle" style="margin-bottom:0">Your saved question banks</p>
+            </div>
+          </div>
+          <div id="bank-list-content" class="question-list"></div>
+        </div>
+
+        <!-- Bank Detail -->
+        <div id="bank-detail" style="display:none">
+          <button class="btn btn-ghost btn-sm" id="btn-back-to-banks" style="margin-bottom:16px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            All Banks
+          </button>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+            <h2 class="section-title" id="detail-bank-name" style="margin-bottom:0;"></h2>
+            <span class="stat-badge"><span class="stat-num" id="detail-question-count">0</span> questions</span>
+          </div>
+
+          <div class="tab-bar" id="question-filter-tabs"></div>
+          <div id="questions-container" class="question-list"></div>
+        </div>
+      </section>
+
+      <!-- ======= EXPORT VIEW ======= -->
+      <section id="view-export" class="view">
+        <h2 class="section-title">Export</h2>
+        <p class="section-subtitle">Select a question bank and export format.</p>
+
+        <!-- Bank Selector -->
+        <div class="bank-selector" id="export-bank-selector"></div>
+
+        <!-- Export Actions -->
+        <div id="export-actions" style="display:none">
+          <div class="divider"></div>
+          <h3 style="font-size:0.9rem;font-weight:600;margin-bottom:14px;color:var(--text-secondary)">Choose Format</h3>
+          <div class="export-grid">
+            <button class="export-card export-csv" data-format="csv" id="export-csv-btn">
+              <div class="export-icon">CSV</div>
+              <h3>CSV</h3>
+              <p>Spreadsheet compatible</p>
+            </button>
+            <button class="export-card export-xlsx" data-format="xlsx" id="export-xlsx-btn">
+              <div class="export-icon">XLS</div>
+              <h3>Excel</h3>
+              <p>Formatted workbook</p>
+            </button>
+            <button class="export-card export-pdf" data-format="pdf" id="export-pdf-btn">
+              <div class="export-icon">PDF</div>
+              <h3>PDF</h3>
+              <p>Print-ready document</p>
+            </button>
+            <button class="export-card export-doc" data-format="doc" id="export-doc-btn">
+              <div class="export-icon">DOC</div>
+              <h3>Word</h3>
+              <p>Editable document</p>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ===== BOTTOM NAVIGATION ===== -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-view="scan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>Scan</span>
+      </button>
+      <button class="nav-item" data-view="bank">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+        </svg>
+        <span>Banks</span>
+      </button>
+      <button class="nav-item" data-view="export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Export</span>
+      </button>
+    </nav>
+
+    <!-- ===== MODAL ===== -->
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal" id="modal-content"></div>
+    </div>
+
+  </div>
+
+  <!-- App Scripts (order matters) -->
+  <script src="js/storage.js"></script>
+  <script src="js/question-generator.js"></script>
+  <script src="js/scanner.js"></script>
+  <script src="js/pdf-handler.js"></script>
+  <script src="js/question-bank.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
